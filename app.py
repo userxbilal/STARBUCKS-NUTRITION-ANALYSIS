@@ -10,9 +10,37 @@ import streamlit as st
 from model import (NUTRIENTS, TREE_SETTINGS, clean_data, find_data_file,
                    load_raw_data, train_model)
 
-st.set_page_config(page_title="Starbucks Nutrition Analysis", page_icon="☕", layout="wide")
+st.set_page_config(page_title="Starbucks Nutrition Analysis",
+                   page_icon=":material/local_cafe:", layout="wide")
 sns.set_theme(style="whitegrid")
 GREEN, BROWN = "#00704A", "#8C6A4F"
+
+CSS = """<style>
+@keyframes rise {from {opacity:0; transform:translateY(16px);} to {opacity:1; transform:none;}}
+@keyframes flow {0%,100% {background-position:0% 50%;} 50% {background-position:100% 50%;}}
+.block-container {max-width:1100px; padding-top:3rem;}
+.hero {background:linear-gradient(120deg,#1E3932,#00704A,#6b4a34); background-size:220% 220%;
+       border-radius:18px; padding:2rem 2.2rem; margin-bottom:1.5rem;
+       animation:rise .6s ease both, flow 10s ease infinite;}
+.hero h1 {color:#fff; margin:0; padding:0; font-size:2.1rem;}
+.hero p {color:#f1e9e0; margin:.6rem 0 0; max-width:65ch;}
+[data-testid="stMetric"] {border-top:4px solid #00704A; border-radius:14px; background:rgba(0,112,74,.07);
+       animation:rise .6s ease both; transition:transform .25s, box-shadow .25s;}
+[data-testid="stMetric"]:hover {transform:translateY(-6px); box-shadow:0 10px 24px rgba(0,112,74,.3);}
+[data-testid="stSidebar"] {border-right:4px solid #00704A;}
+[data-testid="stSidebar"] [role="radiogroup"] label {border-radius:10px; padding:.4rem .6rem;
+       transition:background .2s, transform .2s;}
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {background:rgba(0,112,74,.15); transform:translateX(6px);}
+.stButton button {background:#00704A; border-color:#00704A; color:#fff; font-weight:600;
+       border-radius:30px; padding:.5rem 2rem; transition:transform .2s, box-shadow .2s;}
+.stButton button:hover {background:#1E3932; border-color:#1E3932; color:#fff;
+       transform:translateY(-3px); box-shadow:0 8px 18px rgba(0,112,74,.4);}
+@media (prefers-reduced-motion:reduce) {* {animation:none !important; transition:none !important;}}
+</style>"""
+
+
+def hero(title, text):
+    st.markdown(f'<div class="hero"><h1>{title}</h1><p>{text}</p></div>', unsafe_allow_html=True)
 
 
 @st.cache_data
@@ -58,17 +86,16 @@ def bar_chart(table, x, y, title, x_label, hue=None):
 
 
 def overview_page(data, notes):
-    st.title("☕ Starbucks Nutrition Analysis Using Decision Tree")
-    st.write("Explore the nutrition of Starbucks drinks and estimate calories with "
-             "a Decision Tree Regressor.")
+    hero("Starbucks Nutrition Analysis Using Decision Tree",
+         "Explore the nutrition of Starbucks drinks and estimate calories with a Decision Tree Regressor.")
     col1, col2, col3 = st.columns(3)
     col1.metric("Records", len(data), border=True)
     col2.metric("Beverages", data["beverage"].nunique(), border=True)
     col3.metric("Categories", data["category"].nunique(), border=True)
-    st.subheader("Objective")
+    st.subheader(":material/flag: Objective")
     st.write("Let users compare drinks, see their nutritional values and understand how well "
              "a machine learning model can estimate calories.")
-    st.subheader("Dataset and algorithm")
+    st.subheader(":material/database: Dataset and algorithm")
     st.write("**Dataset:** Nutrition facts for Starbucks Menu (Kaggle). It is a historical "
              "snapshot, so it may differ from today's menu.")
     st.write("**Algorithm:** Decision Tree Regressor, which predicts a number by asking a "
@@ -78,7 +105,7 @@ def overview_page(data, notes):
 
 
 def explorer_page(data):
-    st.title("Nutrition explorer")
+    hero("Nutrition explorer", "Pick a drink to see its nutritional values.")
     row = choose_drink(data, "explore")
     st.subheader(f"{row['beverage']}, {row['prep']}")
     available = [c for c in NUTRIENTS if c in data.columns]
@@ -90,11 +117,10 @@ def explorer_page(data):
 
 
 def prediction_page(data, model):
-    st.title("Calorie prediction")
-    st.write("Pick a drink. The model estimates its calories from its category, name, "
-             "preparation and, where listed, sodium, cholesterol and caffeine.")
+    hero("Calorie prediction", "Pick a drink and let the model estimate its calories from its "
+         "category, name, preparation and, where listed, sodium, cholesterol and caffeine.")
     row = choose_drink(data, "predict")
-    if st.button("Predict calories", type="primary"):
+    if st.button("Predict calories", type="primary", icon=":material/calculate:"):
         features = pd.DataFrame([row[model["features"]]])
         predicted = model["pipeline"].predict(features)[0]
         actual = row["calories"]
@@ -111,7 +137,7 @@ def prediction_page(data, model):
 
 
 def analysis_page(data):
-    st.title("Data analysis")
+    hero("Data analysis", "Compare calories, sugar and fat across drinks.")
     preps = ["All preparations (average)"] + sorted(data["prep"].unique())
     choice = st.selectbox("Compare drinks at", preps,
                           help="Choose one size for a like-for-like comparison.")
@@ -119,7 +145,9 @@ def analysis_page(data):
     numbers = [c for c in NUTRIENTS if c in data.columns]
     drinks = subset.groupby("beverage", as_index=False)[numbers].mean()
 
-    tab1, tab2, tab3, tab4 = st.tabs(["Calories", "Categories", "Sugar", "Fat"])
+    tab1, tab2, tab3, tab4 = st.tabs([":material/local_fire_department: Calories",
+                                      ":material/category: Categories",
+                                      ":material/icecream: Sugar", ":material/water_drop: Fat"])
     with tab1:
         bar_chart(drinks.nlargest(10, "calories"), "calories", "beverage",
                   "Top 10 highest-calorie drinks", "Calories (kcal)")
@@ -157,7 +185,7 @@ def analysis_page(data):
 
 
 def performance_page(model):
-    st.title("Model performance")
+    hero("Model performance", "How close the model's estimates are to the real values.")
     col1, col2 = st.columns(2)
     col1.metric("Training records", model["train_size"], border=True)
     col2.metric("Testing records", model["test_size"], border=True)
@@ -200,7 +228,7 @@ def performance_page(model):
 
 
 def preview_page(raw, data):
-    st.title("Dataset preview")
+    hero("Dataset preview", "The original file and what it looks like after cleaning.")
     st.write(f"**Original file:** {raw.shape[0]} rows × {raw.shape[1]} columns. "
              f"**After cleaning:** {data.shape[0]} rows × {data.shape[1]} columns.")
     st.dataframe(raw.head(20), width="stretch")
@@ -213,6 +241,7 @@ def preview_page(raw, data):
 
 
 def main():
+    st.markdown(CSS, unsafe_allow_html=True)
     try:
         raw, data, notes = get_data(find_data_file().stat().st_mtime)
         model = get_model(data)
@@ -228,8 +257,10 @@ def main():
         "Model performance": lambda: performance_page(model),
         "Dataset preview": lambda: preview_page(raw, data),
     }
-    st.sidebar.title("☕ Navigation")
-    choice = st.sidebar.radio("Go to", list(pages), label_visibility="collapsed")
+    icons = dict(zip(pages, ["home", "search", "calculate", "bar_chart", "monitoring", "table_view"]))
+    st.sidebar.title(":material/local_cafe: Navigation")
+    choice = st.sidebar.radio("Go to", list(pages), label_visibility="collapsed",
+                              format_func=lambda p: f":material/{icons[p]}: {p}")
     pages[choice]()
 
 
